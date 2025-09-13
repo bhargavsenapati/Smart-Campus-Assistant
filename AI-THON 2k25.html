@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Smart Campus Assistant</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    body { font-family: Arial, sans-serif; margin: 0; background: #f5f7fa; }
+    header { background: #4f46e5; color: white; padding: 1rem; text-align: center; }
+    #app { padding: 1rem; max-width: 900px; margin: auto; }
+    .card { background: white; padding: 1rem; margin: 1rem 0; border-radius: 12px; box-shadow: 0 2px 6px rgba(0,0,0,0.1); }
+    button { background: #4f46e5; color: white; border: none; padding: 8px 12px; border-radius: 8px; cursor: pointer; }
+    button:hover { background: #4338ca; }
+    #chat-box { height: 200px; overflow-y: auto; border: 1px solid #ccc; padding: 10px; border-radius: 8px; }
+    .msg { margin: 6px 0; }
+    .user { color: blue; }
+    .bot { color: green; }
+    .hidden { display: none; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>🎓 Smart Campus Assistant</h1>
+  </header>
+  <div id="app">
+
+    <!-- Login -->
+    <div id="login-card" class="card">
+      <h2>Student Login</h2>
+      <input id="email" type="email" placeholder="Email"><br><br>
+      <input id="password" type="password" placeholder="Password"><br><br>
+      <button onclick="login()">Login</button>
+    </div>
+
+    <!-- Main App -->
+    <div id="main-card" class="hidden">
+      <div class="card">
+        <h2>Ask Campus Assistant</h2>
+        <div id="chat-box"></div>
+        <input id="chat-input" type="text" placeholder="Ask me anything...">
+        <button onclick="sendMsg()">Send</button>
+        <button onclick="startVoice()">🎤 Voice</button>
+      </div>
+
+      <div class="card">
+        <h2>📍 Map Integration</h2>
+        <input id="map-query" type="text" placeholder="Search location">
+        <button onclick="openMap()">Open in Map</button>
+      </div>
+
+      <div class="card">
+        <h2>📊 Analytics Dashboard</h2>
+        <canvas id="chart" height="150"></canvas>
+      </div>
+
+      <div class="card">
+        <h2>🌐 Language</h2>
+        <select id="lang" onchange="setLang(this.value)">
+          <option value="en">English</option>
+          <option value="hi">हिन्दी</option>
+          <option value="te">తెలుగు</option>
+        </select>
+      </div>
+
+      <div class="card">
+        <h2>👤 Personalization</h2>
+        <label>Theme: </label>
+        <select onchange="setTheme(this.value)">
+          <option value="light">Light</option>
+          <option value="dark">Dark</option>
+        </select>
+      </div>
+    </div>
+  </div>
+
+<script>
+/* ================================
+   Fake DB with LocalStorage
+================================ */
+if(!localStorage.getItem("users")){
+  localStorage.setItem("users", JSON.stringify([{email:"student@campus.com", password:"1234"}]));
+}
+let currentUser = null;
+
+/* ================================
+   Login
+================================ */
+function login(){
+  let email = document.getElementById("email").value;
+  let pwd = document.getElementById("password").value;
+  let users = JSON.parse(localStorage.getItem("users"));
+  let found = users.find(u=>u.email===email && u.password===pwd);
+  if(found){
+    currentUser = found;
+    document.getElementById("login-card").classList.add("hidden");
+    document.getElementById("main-card").classList.remove("hidden");
+    loadChart();
+    alert("Login successful!");
+  } else {
+    alert("Invalid login");
+  }
+}
+
+/* ================================
+   Chatbot
+================================ */
+const responses = {
+  "library timings":"Library is open 8 AM - 9 PM.",
+  "dining":"Dining hall open 7 AM - 10 PM.",
+  "sports":"Sports complex open 6 AM - 8 PM.",
+};
+function sendMsg(){
+  let input = document.getElementById("chat-input");
+  let msg = input.value.trim();
+  if(!msg) return;
+  addMsg("user", msg);
+  let reply = responses[msg.toLowerCase()] || "Sorry, I don't know that. Please ask admin.";
+  addMsg("bot", reply);
+  speak(reply);
+  input.value = "";
+}
+function addMsg(type, text){
+  let box = document.getElementById("chat-box");
+  let div = document.createElement("div");
+  div.className = "msg "+type;
+  div.textContent = (type==="user"?"You: ":"Bot: ")+text;
+  box.appendChild(div);
+  box.scrollTop = box.scrollHeight;
+}
+
+/* ================================
+   Voice Support
+================================ */
+let recognition;
+function startVoice(){
+  if(!('webkitSpeechRecognition' in window)){ alert("No voice support"); return; }
+  recognition = new webkitSpeechRecognition();
+  recognition.lang = "en-IN";
+  recognition.onresult = function(e){
+    document.getElementById("chat-input").value = e.results[0][0].transcript;
+    sendMsg();
+  };
+  recognition.start();
+}
+function speak(text){
+  let synth = window.speechSynthesis;
+  let utter = new SpeechSynthesisUtterance(text);
+  synth.speak(utter);
+}
+
+/* ================================
+   Maps
+================================ */
+function openMap(){
+  let q = document.getElementById("map-query").value;
+  if(!q) return;
+  let url = "https://www.google.com/maps/search/?api=1&query="+encodeURIComponent(q);
+  window.open(url, "_blank");
+}
+
+/* ================================
+   Analytics Dashboard
+================================ */
+function loadChart(){
+  let ctx = document.getElementById("chart");
+  new Chart(ctx, {
+    type: 'bar',
+    data: {
+      labels: ['Library','Dining','Sports'],
+      datasets: [{
+        label: 'Daily Usage',
+        data: [12,19,7],
+        backgroundColor:['#4f46e5','#10b981','#f59e0b']
+      }]
+    }
+  });
+}
+
+/* ================================
+   Multi-language
+================================ */
+const dict = {
+  hi:{ "Library is open 8 AM - 9 PM.":"लाइब्रेरी सुबह 8 से रात 9 तक खुली है।" },
+  te:{ "Library is open 8 AM - 9 PM.":"లైబ్రరీ ఉదయం 8 నుండి రాత్రి 9 వరకు తెరిచి ఉంటుంది." }
+};
+function setLang(code){
+  localStorage.setItem("lang", code);
+}
+function translate(text){
+  let lang = localStorage.getItem("lang") || "en";
+  return dict[lang]?.[text] || text;
+}
+
+/* ================================
+   Personalization
+================================ */
+function setTheme(mode){
+  if(mode==="dark"){ document.body.style.background="#111"; document.body.style.color="white";}
+  else { document.body.style.background="#f5f7fa"; document.body.style.color="black";}
+}
+</script>
+</body>
+</html>
